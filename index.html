@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Clusterblock</title>
+<meta name="claude:search" content="Clusterblock, a cooperative falling-block game like Tetris for two to four people sharing one keyboard and one wide board. They choose the number of players from a menu, then use WASD, TFGH, IJKL or the arrow keys, each with their own queue of pieces, and clear lines together. Quiet 8-bit look: pink page, dark plum board, pixel lettering and beveled blocks.">
+<meta name="viewport" content="width=device-width">
+<link href="https://fonts.googleapis.com/css2?family=Jersey+10&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#fbd3c8;--off:#efb5a8;--ink:#36222f;--light:#f3e8e0;--red:#a5483d;--p:1}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 28px/1.1 "Jersey 10","Courier New",monospace;overflow:hidden;display:flex;flex-direction:column}
+h1,h2,p{margin:0;font-weight:400}
+/* Stepped pixel corners. --u is the size of one step. */
+.px,button{--u:4px;clip-path:polygon(0 calc(2*var(--u)),var(--u) calc(2*var(--u)),var(--u) var(--u),calc(2*var(--u)) var(--u),calc(2*var(--u)) 0,calc(100% - 2*var(--u)) 0,calc(100% - 2*var(--u)) var(--u),calc(100% - var(--u)) var(--u),calc(100% - var(--u)) calc(2*var(--u)),100% calc(2*var(--u)),100% calc(100% - 2*var(--u)),calc(100% - var(--u)) calc(100% - 2*var(--u)),calc(100% - var(--u)) calc(100% - var(--u)),calc(100% - 2*var(--u)) calc(100% - var(--u)),calc(100% - 2*var(--u)) 100%,calc(2*var(--u)) 100%,calc(2*var(--u)) calc(100% - var(--u)),var(--u) calc(100% - var(--u)),var(--u) calc(100% - 2*var(--u)),0 calc(100% - 2*var(--u)))}
+button{font:inherit;color:var(--light);background:var(--ink);border:0;min-height:44px;padding:0 20px;cursor:pointer;white-space:nowrap}
+button:focus-visible{outline:0;box-shadow:inset 0 0 0 6px #f3e8e0,inset 0 0 0 9px #36222f}
+header{display:flex;align-items:center;justify-content:space-between;gap:4px 24px;padding:12px 24px;flex-wrap:wrap}
+header h1{font-size:clamp(34px,4vw,56px);line-height:1}
+header div{display:flex;gap:8px 12px}#stats{gap:4px 36px;align-items:baseline}
+header b{font-weight:400;font-size:44px;line-height:1;margin-left:8px}
+#stage{flex:1;min-height:0;display:grid;grid-template-columns:auto auto auto;align-content:start;align-items:center;justify-content:center;gap:16px;padding:0 16px 16px}
+.side{display:flex;flex-direction:column;gap:calc(28px*var(--p));width:calc(256px*var(--p));flex:none}
+.seat{height:calc(340px*var(--p));padding:calc(24px*var(--p)) 0;background:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:space-between}
+.seat.gone{visibility:hidden}.seat.wait{background:var(--off);justify-content:center;cursor:pointer}
+.seat canvas{display:block}.seat span:first-child{color:var(--light);font-size:max(13px,calc(30px*var(--p)));line-height:.8}
+.keys{display:grid;grid-template-columns:repeat(3,calc(44px*var(--p)));gap:calc(4px*var(--p))}
+.keys i{font-style:normal;font-size:max(13px,calc(32px*var(--p)));height:calc(44px*var(--p));display:flex;align-items:center;justify-content:center;background:var(--c);color:var(--ink);box-shadow:inset calc(-4px*var(--p)) calc(-4px*var(--p)) 0 var(--lo)}
+.keys i:first-child{grid-column:2}.keys i:nth-child(2){grid-column:1}
+.keys i.on{background:var(--hi);box-shadow:inset calc(4px*var(--p)) calc(4px*var(--p)) 0 var(--lo)}
+#well{position:relative;flex:none;background:var(--ink);padding:12px}#well.px{--u:6px}
+#board{display:block}
+#hint{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;color:var(--light);font-size:44px;pointer-events:none}
+#over{position:fixed;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:safe center;background:#36222f99;overflow:auto}
+#over.lobby,#over.scores{background:var(--bg);justify-content:space-between}
+#card{--u:6px;background:var(--bg);padding:clamp(14px,3.4vh,32px) 40px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:clamp(8px,1.8vh,20px);max-width:100%;flex:none}
+.lobby #card,.scores #card{clip-path:none;padding:clamp(20px,6vh,56px) 16px 16px;gap:clamp(12px,2.6vh,24px)}
+#big{font-size:clamp(60px,11vw,156px);line-height:1}
+#ttl{font-size:60px;line-height:1}#pl{font-size:38px}
+#top{list-style:none;margin:0;padding:0;width:230px}#top li{display:flex;justify-content:space-between;padding:2px 12px;font-size:clamp(22px,3.4vh,30px)}#top li.now{background:var(--ink);color:var(--light)}
+#menu{display:flex;flex-direction:column;align-items:center;gap:inherit}
+#pick{display:flex;gap:clamp(8px,1.5vw,20px)}
+#pick button{--u:6px;width:clamp(68px,9vw,132px);height:clamp(68px,9vw,132px);padding:0;font-size:clamp(52px,6.6vw,96px);line-height:1;background:var(--off);color:var(--ink)}
+#pick button[aria-pressed=true]{background:var(--ink);color:var(--light)}
+#go{--u:6px;background:var(--red);color:#fff;width:284px;max-width:100%;height:68px;font-size:42px}
+#art{display:block;flex:none;width:100%}
+@media(max-width:760px){body{font-size:22px}header{padding:8px 12px}header b{font-size:30px;margin-left:5px}#stats{gap:4px 16px}#stage{gap:6px;padding:0 6px 8px}button{padding:0 14px}#hint{font-size:30px}}
+</style></head><body>
+<header><h1>Clusterblock</h1><div id="stats"><span>Score<b id="score">0</b></span><span>Lines<b id="lines">0</b></span><span>Level<b id="level">1</b></span></div>
+<div><button id="music">Music on</button><button id="pause">Pause</button></div></header>
+<div id="stage"><div class="side" id="left"></div><div id="well" class="px"><canvas id="board"></canvas><div id="hint" hidden>Press a key</div></div><div class="side" id="right"></div></div>
+<div id="over" class="lobby"><div id="card" class="px"><h1 id="big">Clusterblock</h1><h2 id="ttl"></h2><p id="msg"></p><ol id="top"></ol>
+<div id="menu"><h2 id="pl">Players</h2><div id="pick" role="group" aria-labelledby="pl"></div></div>
+<button id="go">Start</button><button id="scores">High scores</button><button id="exit">Exit to menu</button></div>
+<canvas id="art"></canvas></div>
+
+<script id="rules">
+// The game rules. No DOM here, so test/rules.test.cjs can run them in Node.
+{
+// Things that are easy to change.
+const TUNE = { width: [0, 10, 14, 18, 22], linesPerLevel: 10, points: [0, 100, 300, 500, 800],
+  lockMs: 500, lockResets: 15, repeatDelay: 180, repeatEvery: 50, softMs: 45, queue: 3 };
+const H = 22, HIDDEN = 2; // two rows above the visible board, where pieces enter
+
+const BASE = {
+  I: [4, [[0,1],[1,1],[2,1],[3,1]]], O: [2, [[0,0],[1,0],[0,1],[1,1]]],
+  T: [3, [[1,0],[0,1],[1,1],[2,1]]], S: [3, [[1,0],[2,0],[0,1],[1,1]]],
+  Z: [3, [[0,0],[1,0],[1,1],[2,1]]], J: [3, [[0,0],[0,1],[1,1],[2,1]]],
+  L: [3, [[2,0],[0,1],[1,1],[2,1]]],
+};
+const TYPES = Object.keys(BASE), SHAPE = {};
+for (const t of TYPES) {
+  const [n, c] = BASE[t]; SHAPE[t] = [c];
+  for (let i = 1; i < 4; i++) SHAPE[t].push(SHAPE[t][i - 1].map(([x, y]) => [n - 1 - y, x]));
+}
+const cells = p => SHAPE[p.t][p.r].map(([x, y]) => [x + p.x, y + p.y]);
+// Standard clockwise wall kicks (y up), indexed by the starting rotation.
+const KICK = [[[0,0],[-1,0],[-1,1],[0,-2],[-1,-2]], [[0,0],[1,0],[1,-1],[0,2],[1,2]],
+              [[0,0],[1,0],[1,1],[0,-2],[1,-2]], [[0,0],[-1,0],[-1,-1],[0,2],[-1,2]]];
+const KICK_I = [[[0,0],[-2,0],[1,0],[-2,-1],[1,2]], [[0,0],[-1,0],[2,0],[-1,2],[2,-1]],
+                [[0,0],[2,0],[-1,0],[2,1],[-1,-2]], [[0,0],[1,0],[-2,0],[1,-2],[-2,1]]];
+
+class Game {
+  constructor({ players = 1, slam = false, rng = Math.random } = {}) {
+    this.players = players; this.W = TUNE.width[players]; this.b = Array.from({ length: H }, () => Array(this.W).fill(null)); this.ps = [];
+    this.slam = slam; this.rng = rng; this.over = false; this.lines = 0; this.score = 0; this.cleared = [];
+  }
+  // A player drops in, until everyone chosen in the menu is here. Lanes follow the order people sit at the keyboard.
+  join(seat) {
+    const n = this.ps.length, i = this.ps.filter(p => p.seat < seat).length;
+    if (this.over || n >= this.players || this.ps.some(p => p.seat === seat)) return false;
+    const P = { seat, home: 0, cur: null, queue: [], lines: 0, dir: 0, rep: 0, down: false, fall: 0, lock: 0, resets: 0 };
+    this.ps.splice(i, 0, P); 
+    // Until everyone is in, go by where the keys sit; then share the width evenly.
+    const all = n + 1 === this.players; this.ps.forEach((Q, k) => Q.home = all ? (k + .5) * this.W / this.players : (Q.seat + .5) * this.W / 4);
+    this.fill(P); this.spawn(P); return true;
+  }
+  // After the stack moves, lift any falling piece it now overlaps.
+  unstick() { for (const Q of this.ps) if (Q.cur) while (!this.free(Q, Q.cur)) Q.cur = { ...Q.cur, y: Q.cur.y - 1 }; }
+  get level() { return 1 + Math.floor(this.lines / TUNE.linesPerLevel); }
+  get gravity() { const l = Math.min(this.level, 16) - 1; return Math.pow(.8 - l * .007, l) * 1000; }
+  // Each player draws from their own shuffled bag of seven.
+  fill(P) {
+    while (P.queue.length <= TUNE.queue) {
+      const bag = [...TYPES];
+      for (let i = 6; i > 0; i--) { const j = Math.floor(this.rng() * (i + 1)); [bag[i], bag[j]] = [bag[j], bag[i]]; }
+      P.queue.push(...bag);
+    }
+  }
+  stack(p) { return cells(p).some(([x, y]) => x < 0 || x >= this.W || y >= H || (y >= 0 && this.b[y][x] !== null)); }
+  // Falling pieces are solid to each other.
+  mates(P, p) {
+    const c = cells(p);
+    return this.ps.filter(Q => Q !== P && Q.cur && cells(Q.cur).some(([x, y]) => c.some(([a, b]) => a === x && b === y)));
+  }
+  free(P, p) { return !this.stack(p) && !this.mates(P, p).length; }
+  spawn(P) {
+    const t = P.queue[0], x0 = Math.round(P.home - BASE[t][0] / 2); let room = false;
+    for (let d = 0; d < this.W; d++) for (const x of d ? [x0 - d, x0 + d] : [x0]) {
+      const p = { t, r: 0, x, y: 0 };
+      if (this.stack(p)) continue;
+      room = true;
+      if (this.mates(P, p).length) continue;
+      P.queue.shift(); this.fill(P); Object.assign(P, { cur: p, fall: 0, lock: 0, resets: 0, down: false });
+      for (let i = 0; i < HIDDEN; i++) this.sink(P); // straight into view
+      return;
+    }
+    if (!room) this.over = true; // otherwise teammates are in the way: try again next tick
+  }
+  touch(P) { if (P.resets < TUNE.lockResets) { P.resets++; P.lock = 0; } }
+  shift(P, d) { const p = { ...P.cur, x: P.cur.x + d }; if (this.free(P, p)) { P.cur = p; this.touch(P); } }
+  turn(P) {
+    const c = P.cur; if (c.t === 'O') return;
+    for (const [kx, ky] of (c.t === 'I' ? KICK_I : KICK)[c.r]) {
+      const p = { t: c.t, r: (c.r + 1) % 4, x: c.x + kx, y: c.y - ky };
+      if (this.free(P, p)) { P.cur = p; this.touch(P); return; }
+    }
+  }
+  resting(P) { return this.stack({ ...P.cur, y: P.cur.y + 1 }); }
+  sink(P) { const p = { ...P.cur, y: P.cur.y + 1 }; if (!this.free(P, p)) return false; P.cur = p; return true; }
+  landing(P) { let p = P.cur; while (!this.stack({ ...p, y: p.y + 1 })) p = { ...p, y: p.y + 1 }; return p; }
+  place(P) {
+    const c = cells(P.cur);
+    for (const [x, y] of c) if (y >= 0) this.b[y][x] = P.seat;
+    P.cur = null; P.down = false;
+    const gone = this.b.map((r, y) => r.every(v => v !== null) ? y : -1).filter(y => y >= 0), n = gone.length;
+    if (n) {
+      this.score += TUNE.points[n] * this.level; this.lines += n; P.lines += n; this.cleared.push(...gone);
+      this.b = this.b.filter((_, y) => !gone.includes(y));
+      while (this.b.length < H) this.b.unshift(Array(this.W).fill(null));
+      this.unstick();
+    } else if (c.every(([, y]) => y < HIDDEN)) { this.over = true; return; }
+    this.spawn(P);
+  }
+  press(seat, k) {
+    const P = this.ps.find(p => p.seat === seat); if (!P || this.over) return;
+    if (k === 'L' || k === 'R') { P.dir = k === 'L' ? -1 : 1; P.rep = TUNE.repeatDelay; if (P.cur) this.shift(P, P.dir); }
+    if (!P.cur) return;
+    if (k === 'U') this.turn(P);
+    if (k === 'D') {
+      if (this.slam) while (this.sink(P));
+      if (this.resting(P)) return this.place(P);
+      if (!this.slam) { P.down = true; P.fall = 0; this.sink(P); }
+    }
+  }
+  release(seat, k) {
+    const P = this.ps.find(p => p.seat === seat); if (!P) return;
+    if (k === 'D') P.down = false;
+    if ((k === 'L' && P.dir < 0) || (k === 'R' && P.dir > 0)) P.dir = 0;
+  }
+  tick(dt) {
+    for (const P of this.ps) {
+      if (this.over) return;
+      if (P.dir) { P.rep -= dt; while (P.rep <= 0) { P.rep += TUNE.repeatEvery; if (P.cur) this.shift(P, P.dir); } }
+      if (!P.cur) { this.spawn(P); continue; }
+      if (this.resting(P)) { P.fall = 0; P.lock += dt; if (P.lock >= TUNE.lockMs) this.place(P); continue; }
+      P.lock = 0; P.fall += dt;
+      const every = P.down ? Math.min(TUNE.softMs, this.gravity) : this.gravity;
+      while (P.fall >= every) { P.fall -= every; if (!this.sink(P)) { P.fall = 0; break; } }
+    }
+  }
+}
+globalThis.Rules = { Game, cells, TUNE, H, HIDDEN, BASE, TYPES };
+}
+</script>
+<script>
+{
+const { Game, cells, H, HIDDEN, BASE, TUNE } = Rules, $ = id => document.getElementById(id);
+// Left to right as the keys sit on the keyboard. Keys are up, left, down, right.
+const SEATS = [
+  { name: 'WASD', c: '#d9705f', hi: '#eda294', lo: '#a5483d', codes: ['KeyW', 'KeyA', 'KeyS', 'KeyD'], caps: 'WASD' },
+  { name: 'TFGH', c: '#ecc777', hi: '#f9e6b4', lo: '#bd9346', codes: ['KeyT', 'KeyF', 'KeyG', 'KeyH'], caps: 'TFGH' },
+  { name: 'IJKL', c: '#6fa39b', hi: '#a3cbc3', lo: '#457770', codes: ['KeyI', 'KeyJ', 'KeyK', 'KeyL'], caps: 'IJKL' },
+  { name: 'Arrows', c: '#f3e8e0', hi: '#ffffff', lo: '#c4aea6', codes: ['ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight'], caps: '↑←↓→' },
+];
+const KEY = {}; SEATS.forEach((s, i) => s.codes.forEach((c, j) => KEY[c] = [i, 'ULDR'[j], j]));
+const load = (k, d) => { try { return JSON.parse(localStorage.getItem('clusterblock.' + k)) ?? d; } catch { return d; } };
+const save = (k, v) => { try { localStorage.setItem('clusterblock.' + k, JSON.stringify(v)); } catch {} };
+// High scores: the top five for each player count, kept in this browser. A row is { s: score, l: lines, t: time }.
+const scores = n => { const old = load('best' + n, 0), rows = load('scores' + n, old ? [{ s: old, l: 0, t: 0 }] : []); return Array.isArray(rows) ? rows : []; };
+function addScore(n, s, l) { // returns its place, or -1
+  const row = { s, l, t: Date.now() }, rows = [...scores(n), row].sort((a, b) => b.s - a.s).slice(0, 5);
+  save('scores' + n, rows); return rows.indexOf(row);
+}
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+
+let count = Math.min(4, Math.max(2, load('players', 2) | 0)), game = null, mode = 'lobby', cell = 24, flash = [], last = 0, overAt = -1e9;
+const caps = s => `<span class="keys">${[...s.caps].map((k, j) => `<i data-k="${s.codes[j]}">${k}</i>`).join('')}</span>`;
+$('pick').innerHTML = [2, 3, 4].map(n => `<button data-n="${n}">${n}</button>`).join('');
+
+// The first two clusters sit left of the board and the other two right, so nothing moves as people drop in.
+function seatsBar() {
+  const on = game.ps.map(p => p.seat), full = on.length === game.players;
+  const seat = i => { const s = SEATS[i], st = `style="--c:${s.c};--hi:${s.hi};--lo:${s.lo}"`; return on.includes(i)
+    ? `<div class="seat px" ${st}><span>Next</span><canvas id="q${i}"></canvas>${caps(s)}</div>`
+    : `<div class="seat px ${full ? 'gone' : 'wait'}" data-seat="${i}" ${st}>${caps(s)}</div>`; };
+  $('left').innerHTML = seat(0) + seat(1); $('right').innerHTML = seat(2) + seat(3);
+  $('hint').hidden = on.length > 0;
+}
+function show(m) {
+  mode = m; $('over').hidden = m === 'play'; $('over').className = m; $('pause').style.visibility = m === 'play' ? '' : 'hidden';
+  const title = m === 'lobby' || m === 'scores'; $('art').hidden = !title; $('big').hidden = $('scores').hidden = m !== 'lobby'; $('go').hidden = m === 'scores'; $('menu').hidden = m === 'pause';
+  $('go').textContent = m === 'pause' ? 'Resume' : 'Start';
+  $('ttl').hidden = $('exit').hidden = m === 'lobby'; $('ttl').textContent = { pause: 'Paused', over: 'Game over', scores: 'High scores' }[m] || '';
+  $('exit').textContent = m === 'scores' ? 'Back' : 'Exit to menu';
+  $('msg').hidden = m !== 'over'; $('top').hidden = m !== 'over' && m !== 'scores';
+  if (m === 'over') $('msg').textContent = 'Score ' + game.score.toLocaleString();
+  pick(count); if (title) art();
+}
+function pick(n) { count = Math.min(4, Math.max(2, n)); document.querySelectorAll('[data-n]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.n === count)); if (mode === 'scores') list(count); }
+// Five rows for a player count, with the row at place `at` picked out.
+function list(n, at = -1) {
+  const rows = scores(n);
+  $('top').replaceChildren(...[0, 1, 2, 3, 4].map(i => {
+    const li = document.createElement('li'), a = document.createElement('span'), b = document.createElement('span');
+    a.textContent = i + 1; b.textContent = rows[i] ? Number(rows[i].s).toLocaleString() : '-'; li.append(a, b); li.className = i === at ? 'now' : ''; return li;
+  }));
+}
+// Record a finished game, whether the board filled up or the players left.
+function record(g) { list(g.players, g.score ? addScore(g.players, g.score, g.lines) : -1); }
+function go() {
+  if (mode === 'pause') { Music.resume(); return show('play'); }
+  if (performance.now() - overAt < 900) return;
+  Music.stop(); Music.resume(); save('players', count);
+  game = new Game({ players: count }); flash = []; seatsBar(); show('play'); size();
+}
+// First key press: your first piece, and your own copy of the music from the top.
+function drop(i) { if (game.join(i)) { Music.play(i); seatsBar(); size(); } }
+const pause = () => { if (mode === 'play') { for (const P of game.ps) { P.dir = 0; P.down = false; } Music.pause(); show('pause'); } };
+
+$('pick').addEventListener('click', e => { const b = e.target.closest('[data-n]'); if (b) { b.blur(); pick(+b.dataset.n); } });
+$('stage').addEventListener('click', e => { const b = e.target.closest('.wait'); if (b && mode === 'play') drop(+b.dataset.seat); });
+$('music').addEventListener('click', e => { Music.mute(!Music.muted); e.currentTarget.blur(); });
+$('go').addEventListener('click', e => { go(); e.currentTarget.blur(); });
+$('exit').addEventListener('click', e => { e.currentTarget.blur(); Music.stop(); if (mode === 'pause') record(game); game = null; show('lobby'); });
+$('scores').addEventListener('click', e => { e.currentTarget.blur(); show('scores'); });
+$('pause').addEventListener('click', e => { pause(); e.currentTarget.blur(); });
+const light = (code, on) => document.querySelectorAll(`[data-k="${code}"]`).forEach(k => k.classList.toggle('on', on));
+addEventListener('keydown', e => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.code === 'Space' || e.code === 'Escape' || e.code === 'Enter') {
+    if (e.target.closest?.('button,input') && e.code !== 'Escape') return;
+    e.preventDefault(); if (e.repeat) return;
+    if (mode === 'scores') return show('lobby');
+    if (mode === 'play') { if (e.code !== 'Enter') pause(); } else if (e.code !== 'Escape' || mode === 'pause') go();
+    return;
+  }
+  if (mode !== 'play' && mode !== 'pause' && /^(Digit|Numpad)[2-4]$/.test(e.code)) { e.preventDefault(); return pick(+e.code.at(-1)); }
+  const k = KEY[e.code]; if (!k) return;
+  e.preventDefault(); if (e.repeat) return;
+  if (mode !== 'play' && mode !== 'pause') { if (k[1] === 'L') pick(count - 1); if (k[1] === 'R') pick(count + 1); }
+  if (mode === 'play') game.ps.some(p => p.seat === k[0]) ? game.press(k[0], k[1]) : drop(k[0]);
+  light(e.code, true);
+  Music.nudge();
+});
+addEventListener('keyup', e => { const k = KEY[e.code]; if (k) { light(e.code, false); game?.release(k[0], k[1]); } });
+addEventListener('blur', () => { document.querySelectorAll('.on').forEach(k => k.classList.remove('on')); pause(); });
+document.addEventListener('visibilitychange', () => document.hidden && pause());
+
+// ---- music ----
+// Every player who drops in starts their own copy of the track from the top, and the copies are
+// deliberately never lined up with each other. Each copy is in its own key, in semitones from the original,
+// handed out in the order players drop in. Each number has a file, made by make-music.sh.
+const KEYS = [0, 3, -3, 6];
+// How fast each copy plays, in the same order. 1 is the original speed; the key stays the same.
+const TEMPOS = [1, 1.2, .8, 1.4];
+const Music = (() => {
+  let muted = load('muted', false), live = false; const on = new Map();
+  const tracks = KEYS.map((k, i) => Object.assign(new Audio(`music${k}.mp3`), { preservesPitch: true, defaultPlaybackRate: TEMPOS[i], playbackRate: TEMPOS[i], preload: 'auto', loop: true, volume: .45, muted }));
+  const start = a => a.play().catch(() => {}); // a browser may refuse until the next key press; nudge() retries
+  const label = () => { $('music').textContent = muted ? 'Music off' : 'Music on'; $('music').setAttribute('aria-pressed', !muted); };
+  label();
+  return {
+    on, get muted() { return muted; },
+    play(seat, quiet) { const a = tracks[on.size]; a.currentTime = 0; on.set(seat, a); if (!quiet) { live = true; start(a); } },
+    nudge() { if (live) for (const a of on.values()) if (a.paused) start(a); },
+    stop() { for (const a of on.values()) a.pause(); on.clear(); live = false; },
+    pause() { live = false; for (const a of on.values()) a.pause(); },
+    resume() { live = true; this.nudge(); },
+    mute(m) { muted = m; save('muted', m); for (const a of tracks) a.muted = m; label(); },
+  };
+})();
+
+// ---- drawing ----
+const cv = $('board'), cx = cv.getContext('2d');
+const INK = '#36222f';
+function block(g, x, y, s, c) {
+  const u = Math.max(1, Math.round(s / 9)), h = Math.max(1, Math.round(s / 18)), R = (k, a, b, w, t) => { g.fillStyle = k; g.fillRect(x + a, y + b, w, t); };
+  R(INK, 0, 0, s, s); R(c.lo, h, h, s - 2 * h, s - 2 * h); R(c.c, h, h, s - 2 * h - u, s - 2 * h - u);
+  R(c.hi, h + u, h + u, 2 * u, u); R(c.hi, h + u, h + 2 * u, u, u);
+}
+// Where a piece will land: four corner marks per square.
+function ghost(g, x, y, s, c) {
+  const u = Math.max(1, Math.round(s / 9)), l = Math.round(s * .28), a = Math.round(s / 12), w = s - 2 * a; g.fillStyle = c.c;
+  for (const [i, j] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { g.fillRect(x + a + i * (w - l), y + a + j * (w - u), l, u); g.fillRect(x + a + i * (w - u), y + a + j * (w - l), u, l); }
+}
+function fit(c, w, h) { const d = devicePixelRatio || 1; c.width = Math.round(w * d); c.height = Math.round(h * d); c.getContext('2d').setTransform(d, 0, 0, d, 0, 0); }
+function size() {
+  if (mode === 'lobby' || mode === 'scores') art();
+  if (!game) return;
+  const st = $('stage'), rows = H - HIDDEN, small = innerWidth <= 760, pad = small ? 48 : 88;
+  // Each side panel is about 7.1 squares wide, so everything scales together.
+  cell = Math.max(8, Math.min(48, Math.floor(Math.min((st.clientWidth - pad) / (game.W + 14.3), (st.clientHeight - 40) / rows))));
+  document.documentElement.style.setProperty('--p', cell / 36);
+  cv.style.width = game.W * cell + 'px'; cv.style.height = rows * cell + 'px'; fit(cv, game.W * cell, rows * cell);
+}
+// The stack along the bottom of the menu.
+const DEMO = ['0.........................', '00..........22.....3......', '01.00..3..1.22..0.333.11..', '0000112333112200003222.112', '00.1122.331100200.33.22112'];
+function art() {
+  const c = $('art'), w = innerWidth, z = Math.round(Math.max(20, Math.min(48, w / 30, innerHeight / 19))); fit(c, w, 5 * z); c.style.height = 5 * z + 'px';
+  const g = c.getContext('2d'); DEMO.forEach((r, y) => { for (let x = 0; x * z < w; x++) { const v = r[x % 26]; if (v !== '.') block(g, x * z, y * z, z, SEATS[v]); } });
+}
+function draw(now) {
+  const W = game.W, s = cell; cx.fillStyle = INK; cx.fillRect(0, 0, W * s, 20 * s);
+  cx.fillStyle = '#3f2a38'; for (let x = 0; x < W; x += 2) cx.fillRect(x * s, 0, s, 20 * s);
+  game.b.forEach((r, y) => r.forEach((v, x) => v !== null && y >= HIDDEN && block(cx, x * s, (y - HIDDEN) * s, s, SEATS[v])));
+  for (const P of game.ps) if (P.cur) for (const [x, y] of cells(game.landing(P))) if (y >= HIDDEN) ghost(cx, x * s, (y - HIDDEN) * s, s, SEATS[P.seat]);
+  for (const P of game.ps) if (P.cur) for (const [x, y] of cells(P.cur)) block(cx, x * s, (y - HIDDEN) * s, s, SEATS[P.seat]);
+  flash = flash.filter(f => now - f.t < 260);
+  for (const f of flash) { cx.globalAlpha = (1 - (now - f.t) / 260) * (still.matches ? .3 : .9); cx.fillStyle = '#f3e8e0'; cx.fillRect(0, (f.y - HIDDEN) * s, W * s, s); }
+  cx.globalAlpha = 1;
+}
+// Next piece large, the two after it small underneath.
+function queues() {
+  const p = cell / 36, w = Math.round(230 * p), h = Math.round(140 * p), wide = t => t === 'O' ? 2 : t === 'I' ? 4 : 3;
+  for (const P of game.ps) {
+    const c = $('q' + P.seat), next = P.queue.slice(0, TUNE.queue), key = next.join('') + cell; if (c.dataset.key === key) continue;
+    c.dataset.key = key; fit(c, w, h); c.style.width = w + 'px'; c.style.height = h + 'px'; const g = c.getContext('2d');
+    const row = (ts, z, mid) => {
+      let x = Math.round((w - ts.reduce((a, t) => a + wide(t) * z, 0) - (ts.length - 1) * z) / 2);
+      for (const t of ts) { const y = Math.round(mid - (t === 'I' ? 1.5 : 1) * z); for (const [a, b] of BASE[t][1]) block(g, x + a * z, y + b * z, z, SEATS[P.seat]); x += (wide(t) + 1) * z; }
+    };
+    row(next.slice(0, 1), Math.round(32 * p), 38 * p); row(next.slice(1), Math.round(20 * p), 112 * p);
+  }
+}
+function frame(now) {
+  const dt = Math.min(100, now - last); last = now;
+  if (mode === 'play') {
+    game.tick(dt);
+    for (const y of game.cleared.splice(0)) flash.push({ y, t: now });
+    if (game.over) {
+      overAt = now; Music.stop(); show('over'); record(game);
+    }
+  }
+  if (game) { draw(now); $('score').textContent = game.score.toLocaleString(); $('lines').textContent = game.lines; $('level').textContent = game.level; queues(); }
+  requestAnimationFrame(frame);
+}
+const ro = new ResizeObserver(size); ro.observe($('stage'));
+show('lobby'); addEventListener('resize', size); requestAnimationFrame(frame);
+window.__cb = { Music, get game() { return game; }, get mode() { return mode; } }; // for the browser test
+// If the page updates while people play, carry on from the same board, paused.
+const hot = window.claude?.hot;
+const resume = d => { if (!d?.g) return; game = Object.assign(new Game(), d.g, { rng: Math.random }); seatsBar(); size(); if (d.m !== 'over') for (const P of game.ps) Music.play(P.seat, true); show(d.m === 'over' ? 'over' : 'pause'); if (d.m === 'over') record({ players: game.players, score: 0 }); };
+hot?.snapshot?.(() => game ? { m: mode, g: { ...game, rng: 0 } } : {});
+hot?.ready ? hot.ready(resume) : resume(hot?.data);
+}
+</script></body></html>

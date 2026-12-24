@@ -1,0 +1,11 @@
+{
+  // Publishes the game to https://clusterblock.app. Run: npx wrangler deploy
+  "name": "clusterblock",
+  "compatibility_date": "2026-12-01",
+  "main": "worker.js",
+  "assets": { "directory": ".", "binding": "ASSETS", "run_worker_first": ["/", "/index.html"] },
+  "routes": [
+    { "pattern": "clusterblock.app", "custom_domain": true },
+    { "pattern": "www.clusterblock.app", "custom_domain": true }
+  ]
+}

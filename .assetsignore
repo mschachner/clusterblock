@@ -1,0 +1,4 @@
+# Only the game page and its four music files go online.
+*
+!index.html
+!music*.mp3
